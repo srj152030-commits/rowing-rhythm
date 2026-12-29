@@ -10,9 +10,14 @@ export class PlayingState {
   constructor(stateManager, input) {
     this.stateManager = stateManager;
     this.input = input;
+    this.level = 1;
+    this.targetDistance = CONFIG.RACE.TARGET_DISTANCE;
+    this.timeLimit = 90;
+
     this.background = new WaterBackground();
     this.boat = new Boat(280, CONFIG.VIRTUAL_HEIGHT / 2 + 40);
     this.rhythm = new RhythmSystem(76); // Beginner-friendly Level 1 BPM
+    this.secondaryRhythm = new RhythmSystem(76);
     this.obstacles = new ObstacleManager();
     this.obstacles.loadLevel1();
 
@@ -35,8 +40,20 @@ export class PlayingState {
     if (payload && payload.resume) {
       return;
     }
+    this.level = payload?.level || 1;
+    this.targetDistance = this.level === 2 ? 650 : CONFIG.RACE.TARGET_DISTANCE;
+    this.timeLimit = this.level === 2 ? 95 : 90;
+
     this.boat.reset(280, CONFIG.VIRTUAL_HEIGHT / 2 + 40);
-    this.rhythm.reset();
+    this.rhythm = new RhythmSystem(this.level === 2 ? 96 : 76);
+    this.secondaryRhythm = new RhythmSystem(this.level === 2 ? 96 : 76);
+    this.secondaryRhythm.elapsed = this.secondaryRhythm.beatInterval * 0.5; // Offset second target
+
+    if (this.level === 2) {
+      this.obstacles.loadLevel2();
+    } else {
+      this.obstacles.loadLevel1();
+    }
     this.obstacles.reset();
     this.score = 0;
     this.lastScoredDistance = 0;
@@ -61,11 +78,21 @@ export class PlayingState {
 
     this.elapsedTime += dt;
     this.rhythm.update(dt);
+    if (this.level === 2) {
+      this.secondaryRhythm.update(dt);
+    }
 
     if (this.input.consumeAction('ROW')) {
-      const { rating } = this.rhythm.evaluateStroke();
-      this.boat.applyStroke(rating);
-      this._handleRating(rating);
+      const primary = this.rhythm.evaluateStroke();
+      let result = primary;
+      if (this.level === 2 && primary.rating === 'MISS') {
+        const secondary = this.secondaryRhythm.evaluateStroke();
+        if (secondary.rating !== 'MISS') {
+          result = secondary;
+        }
+      }
+      this.boat.applyStroke(result.rating);
+      this._handleRating(result.rating);
     }
 
     // Steering (W/S or ArrowUp/ArrowDown)
@@ -77,6 +104,7 @@ export class PlayingState {
     }
 
     this.boat.update(dt);
+    this.obstacles.update(dt);
     this.background.update(dt, this.boat.speed);
 
     if (this.obstacles.checkCollisions(this.boat)) {
@@ -98,8 +126,8 @@ export class PlayingState {
       this.feedbackTimer -= dt;
     }
 
-    if (this.boat.distance >= CONFIG.RACE.TARGET_DISTANCE || this.elapsedTime >= 90) {
-      const completed = this.boat.distance >= CONFIG.RACE.TARGET_DISTANCE;
+    if (this.boat.distance >= this.targetDistance || this.elapsedTime >= this.timeLimit) {
+      const completed = this.boat.distance >= this.targetDistance;
       // Race completion bonus
       if (completed) {
         this.score += 500;
@@ -112,6 +140,7 @@ export class PlayingState {
       }
 
       this.stateManager.change(CONFIG.STATES.GAME_OVER, {
+        level: this.level,
         completed,
         score: finalScore,
         bestScore: this.bestScore,
@@ -167,9 +196,9 @@ export class PlayingState {
     ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
 
     // Distance
-    const dist = Math.min(this.boat.distance, CONFIG.RACE.TARGET_DISTANCE).toFixed(0);
+    const dist = Math.min(this.boat.distance, this.targetDistance).toFixed(0);
     ctx.textAlign = 'left';
-    ctx.fillText(`DISTANCE: ${dist} / ${CONFIG.RACE.TARGET_DISTANCE}m`, 32, 44);
+    ctx.fillText(`LVL ${this.level}  •  ${dist} / ${this.targetDistance}m`, 32, 44);
 
     // Score, Best & Combo
     const displayBest = Math.max(this.bestScore, Math.floor(this.score));
@@ -182,16 +211,16 @@ export class PlayingState {
 
     // Time
     ctx.textAlign = 'right';
-    const remainingTime = Math.max(0, 90 - this.elapsedTime);
+    const remainingTime = Math.max(0, this.timeLimit - this.elapsedTime);
     ctx.fillStyle = remainingTime <= 15 ? CONFIG.COLORS.ACCENT_RED : CONFIG.COLORS.TEXT_PRIMARY;
-    ctx.fillText(`TIME: ${this.elapsedTime.toFixed(1)}s / 90s`, CONFIG.VIRTUAL_WIDTH - 32, 44);
+    ctx.fillText(`TIME: ${this.elapsedTime.toFixed(1)}s / ${this.timeLimit}s`, CONFIG.VIRTUAL_WIDTH - 32, 44);
 
-    // Race Progress Bar (0m -> 500m)
+    // Race Progress Bar (0m -> targetDistance)
     const progW = 360;
     const progH = 8;
     const progX = (CONFIG.VIRTUAL_WIDTH - progW) / 2;
     const progY = 58;
-    const ratio = Math.min(1, Math.max(0, this.boat.distance / CONFIG.RACE.TARGET_DISTANCE));
+    const ratio = Math.min(1, Math.max(0, this.boat.distance / this.targetDistance));
 
     ctx.fillStyle = 'rgba(148, 163, 184, 0.3)';
     ctx.beginPath();
@@ -290,6 +319,17 @@ export class PlayingState {
     ctx.arc(centerX - offset, barY + barH / 2, 8, 0, Math.PI * 2);
     ctx.arc(centerX + offset, barY + barH / 2, 8, 0, Math.PI * 2);
     ctx.fill();
+
+    // Level 2: Second simultaneous rhythm target
+    if (this.level === 2) {
+      const phase2 = this.secondaryRhythm.getBeatPhase();
+      const offset2 = (1 - phase2) * (barW / 2);
+      ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
+      ctx.beginPath();
+      ctx.arc(centerX - offset2, barY + barH / 2, 7, 0, Math.PI * 2);
+      ctx.arc(centerX + offset2, barY + barH / 2, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Control instructions below rhythm bar
     ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';

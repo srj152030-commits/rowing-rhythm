@@ -8,12 +8,39 @@ export class ObstacleManager {
   loadLevel1() {
     // Static obstacles placed at fixed meter marks & Y lanes
     this.obstacles = [
-      { meter: 95, y: 360, radius: 22, type: 'buoy', hit: false },
-      { meter: 165, y: 490, radius: 26, type: 'log', hit: false },
-      { meter: 235, y: 320, radius: 22, type: 'buoy', hit: false },
-      { meter: 310, y: 410, radius: 26, type: 'log', hit: false },
-      { meter: 390, y: 530, radius: 22, type: 'buoy', hit: false },
+      { meter: 95, y: 360, radius: 22, type: 'buoy', hit: false, vy: 0 },
+      { meter: 165, y: 490, radius: 26, type: 'log', hit: false, vy: 0 },
+      { meter: 235, y: 320, radius: 22, type: 'buoy', hit: false, vy: 0 },
+      { meter: 310, y: 410, radius: 26, type: 'log', hit: false, vy: 0 },
+      { meter: 390, y: 530, radius: 22, type: 'buoy', hit: false, vy: 0 },
     ];
+  }
+
+  loadLevel2() {
+    // Dynamic hazards: moving logs and drifting buoys across lanes
+    this.obstacles = [
+      { meter: 85, y: 320, radius: 24, type: 'buoy', hit: false, vy: 75, minY: 260, maxY: 640 },
+      { meter: 155, y: 560, radius: 28, type: 'log', hit: false, vy: -95, minY: 260, maxY: 640 },
+      { meter: 230, y: 400, radius: 24, type: 'buoy', hit: false, vy: 110, minY: 260, maxY: 640 },
+      { meter: 310, y: 290, radius: 28, type: 'log', hit: false, vy: 105, minY: 260, maxY: 640 },
+      { meter: 390, y: 580, radius: 24, type: 'buoy', hit: false, vy: -120, minY: 260, maxY: 640 },
+      { meter: 470, y: 360, radius: 28, type: 'log', hit: false, vy: 115, minY: 260, maxY: 640 },
+      { meter: 555, y: 500, radius: 24, type: 'buoy', hit: false, vy: -125, minY: 260, maxY: 640 },
+    ];
+  }
+
+  update(dt) {
+    for (const obs of this.obstacles) {
+      if (!obs.vy) continue;
+      obs.y += obs.vy * dt;
+      if (obs.y <= obs.minY) {
+        obs.y = obs.minY;
+        obs.vy = Math.abs(obs.vy);
+      } else if (obs.y >= obs.maxY) {
+        obs.y = obs.maxY;
+        obs.vy = -Math.abs(obs.vy);
+      }
+    }
   }
 
   reset() {

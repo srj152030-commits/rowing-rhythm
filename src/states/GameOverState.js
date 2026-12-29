@@ -23,12 +23,20 @@ export class GameOverState {
   update(dt) {
     this.background.update(dt, 30);
 
+    const completed = this.results.completed !== false;
+    const level = this.results.level || 1;
+    const nextLevel = completed && level === 1 ? 2 : level;
+
+    if (this.input.consumeAction('RESTART')) {
+      this.stateManager.change(CONFIG.STATES.PLAYING, { level });
+      return;
+    }
+
     if (
       this.input.consumeAction('CONFIRM') ||
-      this.input.consumeAction('RESTART') ||
       this.input.consumeAction('POINTER')
     ) {
-      this.stateManager.change(CONFIG.STATES.PLAYING);
+      this.stateManager.change(CONFIG.STATES.PLAYING, { level: nextLevel });
     }
   }
 
@@ -45,10 +53,11 @@ export class GameOverState {
     ctx.fill();
 
     const completed = this.results.completed !== false;
+    const level = this.results.level || 1;
     ctx.textAlign = 'center';
     ctx.fillStyle = completed ? CONFIG.COLORS.ACCENT_GOLD : CONFIG.COLORS.ACCENT_RED;
     ctx.font = 'bold 46px system-ui, sans-serif';
-    ctx.fillText(completed ? 'LEVEL 1 COMPLETE!' : "TIME'S UP!", cx, cy - 125);
+    ctx.fillText(completed ? `LEVEL ${level} COMPLETE!` : "TIME'S UP!", cx, cy - 125);
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
     ctx.font = '24px system-ui, sans-serif';
@@ -75,8 +84,12 @@ export class GameOverState {
     );
 
     ctx.fillStyle = CONFIG.COLORS.ACCENT_CYAN;
-    ctx.font = 'bold 24px system-ui, sans-serif';
-    ctx.fillText('Press [ENTER], [R], or Click/Tap to Race Again', cx, cy + 145);
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    const promptText =
+      completed && level === 1
+        ? 'Press [ENTER] or Click/Tap for LEVEL 2  •  [R] Retry'
+        : 'Press [ENTER], [R], or Click/Tap to Race Again';
+    ctx.fillText(promptText, cx, cy + 145);
 
     ctx.restore();
   }
