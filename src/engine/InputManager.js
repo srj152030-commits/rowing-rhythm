@@ -1,8 +1,11 @@
+import { CONFIG } from '../config.js';
+
 export class InputManager {
   constructor(canvas) {
     this.canvas = canvas;
     this.pressedKeys = new Set();
     this.justPressedActions = new Set();
+    this.lastClickPos = null;
 
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
@@ -56,8 +59,28 @@ export class InputManager {
 
   _onPointerDown(e) {
     e.preventDefault();
+    const rect = this.canvas.getBoundingClientRect();
+    this.lastClickPos = {
+      x: ((e.clientX - rect.left) / rect.width) * CONFIG.VIRTUAL_WIDTH,
+      y: ((e.clientY - rect.top) / rect.height) * CONFIG.VIRTUAL_HEIGHT,
+    };
     this.justPressedActions.add('POINTER');
     this.justPressedActions.add('ROW');
+  }
+
+  consumeClickInRect(x, y, w, h) {
+    if (!this.lastClickPos) return false;
+    const hit =
+      this.lastClickPos.x >= x &&
+      this.lastClickPos.x <= x + w &&
+      this.lastClickPos.y >= y &&
+      this.lastClickPos.y <= y + h;
+    if (hit) {
+      this.lastClickPos = null;
+      this.justPressedActions.delete('POINTER');
+      this.justPressedActions.delete('ROW');
+    }
+    return hit;
   }
 
   consumeAction(action) {
@@ -70,6 +93,7 @@ export class InputManager {
 
   clearFrame() {
     this.justPressedActions.clear();
+    this.lastClickPos = null;
   }
 
   destroy() {

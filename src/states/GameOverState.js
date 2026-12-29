@@ -30,17 +30,21 @@ export class GameOverState {
     const completed = this.results.completed !== false;
     const level = this.results.level || 1;
     const nextLevel = completed && level === 1 ? 2 : level;
+    const cx = CONFIG.VIRTUAL_WIDTH / 2;
+    const cy = CONFIG.VIRTUAL_HEIGHT / 2;
 
-    if (this.input.consumeAction('RESTART')) {
-      this.stateManager.change(CONFIG.STATES.PLAYING, { level });
+    if (this.input.consumeClickInRect(cx - 210, cy + 115, 200, 48) || this.input.consumeAction('CONFIRM')) {
+      this.stateManager.change(CONFIG.STATES.PLAYING, { level: nextLevel });
       return;
     }
 
-    if (
-      this.input.consumeAction('CONFIRM') ||
-      this.input.consumeAction('POINTER')
-    ) {
-      this.stateManager.change(CONFIG.STATES.PLAYING, { level: nextLevel });
+    if (this.input.consumeClickInRect(cx + 10, cy + 115, 200, 48)) {
+      this.stateManager.change(CONFIG.STATES.MENU);
+      return;
+    }
+
+    if (this.input.consumeAction('RESTART')) {
+      this.stateManager.change(CONFIG.STATES.PLAYING, { level });
     }
   }
 
@@ -87,14 +91,22 @@ export class GameOverState {
       cy + 75
     );
 
-    ctx.fillStyle = CONFIG.COLORS.ACCENT_CYAN;
-    ctx.font = 'bold 22px system-ui, sans-serif';
-    const promptText =
-      completed && level === 1
-        ? 'Press [ENTER] or Click/Tap for LEVEL 2  •  [R] Retry'
-        : 'Press [ENTER], [R], or Click/Tap to Race Again';
-    ctx.fillText(promptText, cx, cy + 145);
+    const primaryLabel = completed && level === 1 ? 'NEXT LEVEL [ENTER]' : 'RACE AGAIN [ENTER]';
+    this._drawButton(ctx, cx - 210, cy + 115, 200, 48, primaryLabel, CONFIG.COLORS.ACCENT_CYAN, '#0f172a');
+    this._drawButton(ctx, cx + 10, cy + 115, 200, 48, 'MAIN MENU', '#334155', '#f8fafc');
 
     ctx.restore();
+  }
+
+  _drawButton(ctx, x, y, w, h, label, bgColor, textColor) {
+    ctx.fillStyle = bgColor;
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, 10);
+    ctx.fill();
+
+    ctx.fillStyle = textColor;
+    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x + w / 2, y + h / 2 + 6);
   }
 }
