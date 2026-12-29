@@ -1,0 +1,68 @@
+import { CONFIG } from '../config.js';
+import { WaterBackground } from '../game/WaterBackground.js';
+
+export class GameOverState {
+  constructor(stateManager, input) {
+    this.stateManager = stateManager;
+    this.input = input;
+    this.background = new WaterBackground();
+    this.results = null;
+  }
+
+  enter(payload) {
+    this.results = payload || {
+      score: 0,
+      maxCombo: 0,
+      time: 0,
+      perfectCount: 0,
+      goodCount: 0,
+      missCount: 0,
+    };
+  }
+
+  update(dt) {
+    this.background.update(dt, 30);
+
+    if (this.input.consumeAction('CONFIRM') || this.input.consumeAction('RESTART')) {
+      this.stateManager.change(CONFIG.STATES.PLAYING);
+    }
+  }
+
+  render(ctx) {
+    this.background.render(ctx);
+
+    const cx = CONFIG.VIRTUAL_WIDTH / 2;
+    const cy = CONFIG.VIRTUAL_HEIGHT / 2;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(7, 19, 30, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(cx - 280, cy - 200, 560, 400, 16);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
+    ctx.font = 'bold 48px system-ui, sans-serif';
+    ctx.fillText('FINISH LINE!', cx, cy - 125);
+
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '24px system-ui, sans-serif';
+    ctx.fillText(`Final Score: ${Math.floor(this.results.score)}`, cx, cy - 55);
+    ctx.fillText(`Race Time: ${this.results.time.toFixed(2)}s`, cx, cy - 15);
+    ctx.fillText(`Max Combo: ${this.results.maxCombo}x`, cx, cy + 25);
+
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '20px system-ui, sans-serif';
+    ctx.fillText(
+      `Perfect: ${this.results.perfectCount}   •   Good: ${this.results.goodCount}   •   Miss: ${this.results.missCount}`,
+      cx,
+      cy + 75
+    );
+
+    ctx.fillStyle = CONFIG.COLORS.ACCENT_CYAN;
+    ctx.font = 'bold 24px system-ui, sans-serif';
+    ctx.fillText('Press [ENTER] or [R] to Race Again', cx, cy + 145);
+
+    ctx.restore();
+  }
+}

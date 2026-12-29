@@ -1,0 +1,180 @@
+import { CONFIG } from '../config.js';
+import { Boat } from '../game/Boat.js';
+import { RhythmSystem } from '../game/RhythmSystem.js';
+import { WaterBackground } from '../game/WaterBackground.js';
+
+export class PlayingState {
+  constructor(stateManager, input) {
+    this.stateManager = stateManager;
+    this.input = input;
+    this.background = new WaterBackground();
+    this.boat = new Boat(280, CONFIG.VIRTUAL_HEIGHT / 2);
+    this.rhythm = new RhythmSystem(CONFIG.RHYTHM.BPM);
+
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.elapsedTime = 0;
+    this.perfectCount = 0;
+    this.goodCount = 0;
+    this.missCount = 0;
+
+    this.feedbackText = '';
+    this.feedbackColor = CONFIG.COLORS.TEXT_PRIMARY;
+    this.feedbackTimer = 0;
+  }
+
+  enter(payload) {
+    if (payload && payload.resume) {
+      return;
+    }
+    this.boat.reset(280, CONFIG.VIRTUAL_HEIGHT / 2);
+    this.rhythm.reset();
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.elapsedTime = 0;
+    this.perfectCount = 0;
+    this.goodCount = 0;
+    this.missCount = 0;
+    this.feedbackText = '';
+    this.feedbackTimer = 0;
+  }
+
+  update(dt) {
+    if (this.input.consumeAction('PAUSE')) {
+      this.stateManager.change(CONFIG.STATES.PAUSED, {
+        renderBehind: (ctx) => this.render(ctx),
+      });
+      return;
+    }
+
+    this.elapsedTime += dt;
+    this.rhythm.update(dt);
+
+    if (this.input.consumeAction('ROW')) {
+      const { rating } = this.rhythm.evaluateStroke();
+      this.boat.applyStroke(rating);
+      this._handleRating(rating);
+    }
+
+    this.boat.update(dt);
+    this.background.update(dt, this.boat.speed);
+
+    if (this.feedbackTimer > 0) {
+      this.feedbackTimer -= dt;
+    }
+
+    if (this.boat.distance >= CONFIG.RACE.TARGET_DISTANCE) {
+      this.stateManager.change(CONFIG.STATES.GAME_OVER, {
+        score: this.score,
+        maxCombo: this.maxCombo,
+        time: this.elapsedTime,
+        perfectCount: this.perfectCount,
+        goodCount: this.goodCount,
+        missCount: this.missCount,
+      });
+    }
+  }
+
+  _handleRating(rating) {
+    if (rating === 'PERFECT') {
+      this.combo += 1;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.score += 100 * (1 + Math.floor(this.combo / 5) * 0.5);
+      this.perfectCount += 1;
+      this.feedbackText = 'PERFECT!';
+      this.feedbackColor = CONFIG.COLORS.ACCENT_GOLD;
+    } else if (rating === 'GOOD') {
+      this.combo += 1;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.score += 50;
+      this.goodCount += 1;
+      this.feedbackText = 'GOOD';
+      this.feedbackColor = CONFIG.COLORS.ACCENT_GREEN;
+    } else {
+      this.combo = 0;
+      this.missCount += 1;
+      this.feedbackText = 'MISS';
+      this.feedbackColor = CONFIG.COLORS.ACCENT_RED;
+    }
+    this.feedbackTimer = 0.65;
+  }
+
+  render(ctx) {
+    this.background.render(ctx);
+    this.boat.render(ctx);
+    this._renderHUD(ctx);
+    this._renderRhythmBar(ctx);
+  }
+
+  _renderHUD(ctx) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(7, 19, 30, 0.72)';
+    ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, 72);
+
+    ctx.font = 'bold 22px system-ui, sans-serif';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+
+    // Distance
+    const dist = Math.min(this.boat.distance, CONFIG.RACE.TARGET_DISTANCE).toFixed(0);
+    ctx.textAlign = 'left';
+    ctx.fillText(`DISTANCE: ${dist} / ${CONFIG.RACE.TARGET_DISTANCE}m`, 32, 44);
+
+    // Score & Combo
+    ctx.textAlign = 'center';
+    ctx.fillText(`SCORE: ${Math.floor(this.score)}   •   COMBO: ${this.combo}x`, CONFIG.VIRTUAL_WIDTH / 2, 44);
+
+    // Time
+    ctx.textAlign = 'right';
+    ctx.fillText(`TIME: ${this.elapsedTime.toFixed(1)}s`, CONFIG.VIRTUAL_WIDTH - 32, 44);
+
+    // Feedback popup
+    if (this.feedbackTimer > 0 && this.feedbackText) {
+      ctx.globalAlpha = Math.min(1, this.feedbackTimer * 2);
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 34px system-ui, sans-serif';
+      ctx.fillStyle = this.feedbackColor;
+      ctx.fillText(this.feedbackText, this.boat.x + 15, this.boat.y - 75);
+    }
+
+    ctx.restore();
+  }
+
+  _renderRhythmBar(ctx) {
+    const barW = 460;
+    const barH = 22;
+    const barX = (CONFIG.VIRTUAL_WIDTH - barW) / 2;
+    const barY = CONFIG.VIRTUAL_HEIGHT - 84;
+    const centerX = barX + barW / 2;
+
+    ctx.save();
+
+    // Track background
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 11);
+    ctx.fill();
+    ctx.stroke();
+
+    // Target sweet-spot zone
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
+    ctx.fillRect(centerX - 24, barY + 2, 48, barH - 4);
+    ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
+    ctx.fillRect(centerX - 3, barY - 4, 6, barH + 8);
+
+    // Moving beat markers from both sides toward center
+    const phase = this.rhythm.getBeatPhase(); // 0..1
+    const offset = (1 - phase) * (barW / 2);
+
+    ctx.fillStyle = CONFIG.COLORS.ACCENT_CYAN;
+    ctx.beginPath();
+    ctx.arc(centerX - offset, barY + barH / 2, 8, 0, Math.PI * 2);
+    ctx.arc(centerX + offset, barY + barH / 2, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+}
