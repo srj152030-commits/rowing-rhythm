@@ -23,7 +23,11 @@ export class GameOverState {
   update(dt) {
     this.background.update(dt, 30);
 
-    if (this.input.consumeAction('CONFIRM') || this.input.consumeAction('RESTART')) {
+    if (
+      this.input.consumeAction('CONFIRM') ||
+      this.input.consumeAction('RESTART') ||
+      this.input.consumeAction('POINTER')
+    ) {
       this.stateManager.change(CONFIG.STATES.PLAYING);
     }
   }
@@ -61,7 +65,7 @@ export class GameOverState {
 
     ctx.fillStyle = CONFIG.COLORS.ACCENT_CYAN;
     ctx.font = 'bold 24px system-ui, sans-serif';
-    ctx.fillText('Press [ENTER] or [R] to Race Again', cx, cy + 145);
+    ctx.fillText('Press [ENTER], [R], or Click/Tap to Race Again', cx, cy + 145);
 
     ctx.restore();
   }

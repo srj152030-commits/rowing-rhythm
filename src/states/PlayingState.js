@@ -175,6 +175,12 @@ export class PlayingState {
     ctx.arc(centerX + offset, barY + barH / 2, 8, 0, Math.PI * 2);
     ctx.fill();
 
+    // Control instructions below rhythm bar
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
+    ctx.font = '15px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('SPACE / CLICK / TAP on the beat to Row   •   P / ESC to Pause', centerX, barY + barH + 26);
+
     ctx.restore();
   }
 }
