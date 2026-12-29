@@ -51,9 +51,19 @@ export class GameOverState {
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
     ctx.font = '24px system-ui, sans-serif';
-    ctx.fillText(`Final Score: ${Math.floor(this.results.score)}`, cx, cy - 55);
-    ctx.fillText(`Race Time: ${this.results.time.toFixed(2)}s`, cx, cy - 15);
-    ctx.fillText(`Max Combo: ${this.results.maxCombo}x`, cx, cy + 25);
+    ctx.fillText(`Final Score: ${Math.floor(this.results.score)}`, cx, cy - 65);
+
+    ctx.fillStyle = this.results.isNewBest ? CONFIG.COLORS.ACCENT_GOLD : CONFIG.COLORS.ACCENT_CYAN;
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    const bestLabel = this.results.isNewBest
+      ? `NEW BEST SCORE: ${this.results.bestScore}!`
+      : `Best Score: ${this.results.bestScore ?? Math.floor(this.results.score)}`;
+    ctx.fillText(bestLabel, cx, cy - 32);
+
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = '22px system-ui, sans-serif';
+    ctx.fillText(`Race Time: ${this.results.time.toFixed(2)}s`, cx, cy + 5);
+    ctx.fillText(`Max Combo: ${this.results.maxCombo}x`, cx, cy + 38);
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
     ctx.font = '20px system-ui, sans-serif';

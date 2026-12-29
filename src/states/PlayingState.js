@@ -3,6 +3,8 @@ import { Boat } from '../game/Boat.js';
 import { RhythmSystem } from '../game/RhythmSystem.js';
 import { WaterBackground } from '../game/WaterBackground.js';
 
+const BEST_SCORE_KEY = 'rowing_rhythm_best_score';
+
 export class PlayingState {
   constructor(stateManager, input) {
     this.stateManager = stateManager;
@@ -12,6 +14,8 @@ export class PlayingState {
     this.rhythm = new RhythmSystem(CONFIG.RHYTHM.BPM);
 
     this.score = 0;
+    this.bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
+    this.lastScoredDistance = 0;
     this.combo = 0;
     this.maxCombo = 0;
     this.elapsedTime = 0;
@@ -31,6 +35,8 @@ export class PlayingState {
     this.boat.reset(280, CONFIG.VIRTUAL_HEIGHT / 2);
     this.rhythm.reset();
     this.score = 0;
+    this.lastScoredDistance = 0;
+    this.bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
     this.combo = 0;
     this.maxCombo = 0;
     this.elapsedTime = 0;
@@ -61,13 +67,31 @@ export class PlayingState {
     this.boat.update(dt);
     this.background.update(dt, this.boat.speed);
 
+    // Distance travelled score (+2 pts per meter)
+    const distDelta = this.boat.distance - this.lastScoredDistance;
+    if (distDelta > 0) {
+      this.score += distDelta * 2;
+      this.lastScoredDistance = this.boat.distance;
+    }
+
     if (this.feedbackTimer > 0) {
       this.feedbackTimer -= dt;
     }
 
     if (this.boat.distance >= CONFIG.RACE.TARGET_DISTANCE) {
+      // Race completion bonus
+      this.score += 500;
+      const finalScore = Math.floor(this.score);
+      const isNewBest = finalScore > this.bestScore;
+      if (isNewBest) {
+        this.bestScore = finalScore;
+        localStorage.setItem(BEST_SCORE_KEY, String(finalScore));
+      }
+
       this.stateManager.change(CONFIG.STATES.GAME_OVER, {
-        score: this.score,
+        score: finalScore,
+        bestScore: this.bestScore,
+        isNewBest,
         maxCombo: this.maxCombo,
         time: this.elapsedTime,
         perfectCount: this.perfectCount,
@@ -88,7 +112,7 @@ export class PlayingState {
     } else if (rating === 'GOOD') {
       this.combo += 1;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
-      this.score += 50;
+      this.score += 50 * (1 + Math.floor(this.combo / 5) * 0.5);
       this.goodCount += 1;
       this.feedbackText = 'GOOD';
       this.feedbackColor = CONFIG.COLORS.ACCENT_GREEN;
@@ -121,9 +145,14 @@ export class PlayingState {
     ctx.textAlign = 'left';
     ctx.fillText(`DISTANCE: ${dist} / ${CONFIG.RACE.TARGET_DISTANCE}m`, 32, 44);
 
-    // Score & Combo
+    // Score, Best & Combo
+    const displayBest = Math.max(this.bestScore, Math.floor(this.score));
     ctx.textAlign = 'center';
-    ctx.fillText(`SCORE: ${Math.floor(this.score)}   •   COMBO: ${this.combo}x`, CONFIG.VIRTUAL_WIDTH / 2, 44);
+    ctx.fillText(
+      `SCORE: ${Math.floor(this.score)}   •   BEST: ${displayBest}   •   COMBO: ${this.combo}x`,
+      CONFIG.VIRTUAL_WIDTH / 2,
+      44
+    );
 
     // Time
     ctx.textAlign = 'right';
