@@ -212,7 +212,7 @@ export class PlayingState {
   }
 
   render(ctx) {
-    this.background.render(ctx, this.boat.distance, this.boat.x);
+    this.background.render(ctx, this.boat.distance, this.boat.x, this.targetDistance);
     this.obstacles.render(ctx, this.boat.distance, this.boat.x);
     this.boat.render(ctx);
     this._renderHUD(ctx);

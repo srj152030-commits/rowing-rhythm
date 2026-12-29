@@ -41,7 +41,7 @@ export class WaterBackground {
     }
   }
 
-  render(ctx, distance = 0, boatX = 280) {
+  render(ctx, distance = 0, boatX = 280, targetDistance = CONFIG.RACE.TARGET_DISTANCE) {
     const w = CONFIG.VIRTUAL_WIDTH;
     const h = CONFIG.VIRTUAL_HEIGHT;
     const horizonY = 175;
@@ -51,8 +51,8 @@ export class WaterBackground {
     this._renderDistantTrees(ctx, w, horizonY);
     this._renderShoreline(ctx, w, horizonY, waterTopY);
     this._renderRiver(ctx, w, h, waterTopY);
-    this._renderTrackMarkers(ctx, w, h, waterTopY, distance, boatX);
-    this._renderFinishLine(ctx, w, h, waterTopY, distance, boatX);
+    this._renderTrackMarkers(ctx, w, h, waterTopY, distance, boatX, targetDistance);
+    this._renderFinishLine(ctx, w, h, waterTopY, distance, boatX, targetDistance);
   }
 
   _renderSky(ctx, w, horizonY) {
@@ -202,7 +202,7 @@ export class WaterBackground {
     }
   }
 
-  _renderTrackMarkers(ctx, w, h, waterTopY, distance, boatX) {
+  _renderTrackMarkers(ctx, w, h, waterTopY, distance, boatX, targetDistance) {
     // 12 px per meter (matching Boat.js)
     const pxPerMeter = 12;
 
@@ -231,7 +231,7 @@ export class WaterBackground {
     }
 
     // 100m interval markers
-    for (let m = 100; m < CONFIG.RACE.TARGET_DISTANCE; m += 100) {
+    for (let m = 100; m < targetDistance; m += 100) {
       const markerX = boatX + (m - distance) * pxPerMeter;
       if (markerX < -60 || markerX > w + 60) continue;
 
@@ -255,8 +255,8 @@ export class WaterBackground {
     }
   }
 
-  _renderFinishLine(ctx, w, h, waterTopY, distance, boatX) {
-    const remainingMeters = CONFIG.RACE.TARGET_DISTANCE - distance;
+  _renderFinishLine(ctx, w, h, waterTopY, distance, boatX, targetDistance) {
+    const remainingMeters = targetDistance - distance;
     // 12 px per meter (matching Boat.js)
     const finishX = boatX + remainingMeters * 12;
 
