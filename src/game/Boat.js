@@ -22,6 +22,8 @@ export class Boat {
     this.bodyLean = 0.25;  // radians, positive = leaning forward
 
     this.wakeParticles = [];
+    this.splashParticles = [];
+    this.wasSubmerged = false;
   }
 
   reset(x, y) {
@@ -40,6 +42,8 @@ export class Boat {
     this.oarAngle = -0.35;
     this.bodyLean = 0.25;
     this.wakeParticles = [];
+    this.splashParticles = [];
+    this.wasSubmerged = false;
   }
 
   applyStroke(rating) {
@@ -86,6 +90,29 @@ export class Boat {
     }
   }
 
+  spawnSplash(count, intensity = 1) {
+    const rowerOffsets = [-28, 22];
+    const oarLen = 58;
+    const riggerOut = 19;
+
+    for (let i = 0; i < count; i++) {
+      const rx = rowerOffsets[i % rowerOffsets.length];
+      const dir = i % 2 === 0 ? -1 : 1;
+      const tipX = this.x + rx - Math.sin(this.oarAngle) * oarLen;
+      const tipY = this.y + dir * (riggerOut + Math.cos(this.oarAngle) * oarLen);
+
+      this.splashParticles.push({
+        x: tipX,
+        y: tipY,
+        vx: (-30 - Math.random() * 65) * intensity,
+        vy: dir * (15 + Math.random() * 40) * intensity - 25,
+        gravity: 140,
+        radius: 1.8 + Math.random() * 2.4,
+        alpha: 0.9,
+      });
+    }
+  }
+
   update(dt) {
     // Water drag
     this.speed *= Math.pow(CONFIG.BOAT.BASE_DRAG, dt * 60);
@@ -109,9 +136,19 @@ export class Boat {
     // Realistic rowing stroke cycle (drive + recovery)
     if (this.isStroking) {
       this.strokeProgress += dt * 2.1; // ~0.48s full stroke
+      const submerged = this.strokeProgress >= 0.04 && this.strokeProgress <= 0.45;
+
+      if (submerged && !this.wasSubmerged) {
+        this.spawnSplash(8, 1.15);
+      } else if (submerged && Math.random() < dt * 18) {
+        this.spawnSplash(2, 0.7);
+      }
+      this.wasSubmerged = submerged;
+
       if (this.strokeProgress >= 1) {
         this.isStroking = false;
         this.strokeProgress = 0;
+        this.wasSubmerged = false;
         this.oarAngle = -0.35;
         this.bodyLean = 0.25;
       } else if (this.strokeProgress < 0.45) {
@@ -129,6 +166,18 @@ export class Boat {
       }
     }
 
+    // Continuous stern wake when moving
+    if (this.speed > 25 && Math.random() < (this.speed / CONFIG.BOAT.MAX_SPEED) * dt * 14) {
+      this.wakeParticles.push({
+        x: this.x - 95,
+        y: this.y + (Math.random() - 0.5) * 8,
+        vx: -35 - this.speed * 0.25,
+        vy: (Math.random() - 0.5) * 18,
+        radius: 2.5 + Math.random() * 3.5,
+        alpha: 0.45,
+      });
+    }
+
     // Update wake particles
     for (let i = this.wakeParticles.length - 1; i >= 0; i--) {
       const p = this.wakeParticles[i];
@@ -138,6 +187,18 @@ export class Boat {
       p.alpha -= dt * 0.95;
       if (p.alpha <= 0) {
         this.wakeParticles.splice(i, 1);
+      }
+    }
+
+    // Update splash droplets
+    for (let i = this.splashParticles.length - 1; i >= 0; i--) {
+      const s = this.splashParticles[i];
+      s.x += (s.vx - this.speed * 0.4) * dt;
+      s.y += s.vy * dt;
+      s.vy += s.gravity * dt;
+      s.alpha -= dt * 1.8;
+      if (s.alpha <= 0) {
+        this.splashParticles.splice(i, 1);
       }
     }
   }
@@ -152,6 +213,17 @@ export class Boat {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
+    }
+
+    // Render splash droplets
+    for (const s of this.splashParticles) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, s.alpha);
+      ctx.fillStyle = '#f0f9ff';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
