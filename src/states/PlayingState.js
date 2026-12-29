@@ -159,11 +159,21 @@ export class PlayingState {
     ctx.fill();
     ctx.stroke();
 
-    // Target sweet-spot zone
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.35)';
-    ctx.fillRect(centerX - 24, barY + 2, 48, barH - 4);
+    // Target sweet-spot zones (GOOD outer, PERFECT inner)
+    const beatInterval = this.rhythm.beatInterval;
+    const goodWidth = (CONFIG.RHYTHM.GOOD_WINDOW / beatInterval) * barW;
+    const perfectWidth = (CONFIG.RHYTHM.PERFECT_WINDOW / beatInterval) * barW;
+
+    ctx.fillStyle = 'rgba(74, 222, 128, 0.25)';
+    ctx.fillRect(centerX - goodWidth, barY + 2, goodWidth * 2, barH - 4);
+
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.45)';
+    ctx.fillRect(centerX - perfectWidth, barY + 2, perfectWidth * 2, barH - 4);
+
+    // Center beat line (pulses on recent feedback)
+    const pulse = this.feedbackTimer > 0.4 ? 4 : 0;
     ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
-    ctx.fillRect(centerX - 3, barY - 4, 6, barH + 8);
+    ctx.fillRect(centerX - 3, barY - 4 - pulse / 2, 6, barH + 8 + pulse);
 
     // Moving beat markers from both sides toward center
     const phase = this.rhythm.getBeatPhase(); // 0..1
