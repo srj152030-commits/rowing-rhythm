@@ -129,6 +129,29 @@ export class PlayingState {
     ctx.textAlign = 'right';
     ctx.fillText(`TIME: ${this.elapsedTime.toFixed(1)}s`, CONFIG.VIRTUAL_WIDTH - 32, 44);
 
+    // Race Progress Bar (0m -> 500m)
+    const progW = 360;
+    const progH = 8;
+    const progX = (CONFIG.VIRTUAL_WIDTH - progW) / 2;
+    const progY = 58;
+    const ratio = Math.min(1, Math.max(0, this.boat.distance / CONFIG.RACE.TARGET_DISTANCE));
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.3)';
+    ctx.beginPath();
+    ctx.roundRect(progX, progY, progW, progH, 4);
+    ctx.fill();
+
+    ctx.fillStyle = CONFIG.COLORS.ACCENT_CYAN;
+    ctx.beginPath();
+    ctx.roundRect(progX, progY, progW * ratio, progH, 4);
+    ctx.fill();
+
+    // Mini boat marker on progress bar
+    ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
+    ctx.beginPath();
+    ctx.arc(progX + progW * ratio, progY + progH / 2, 6, 0, Math.PI * 2);
+    ctx.fill();
+
     // Feedback popup
     if (this.feedbackTimer > 0 && this.feedbackText) {
       ctx.globalAlpha = Math.min(1, this.feedbackTimer * 2);

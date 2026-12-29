@@ -51,6 +51,7 @@ export class WaterBackground {
     this._renderDistantTrees(ctx, w, horizonY);
     this._renderShoreline(ctx, w, horizonY, waterTopY);
     this._renderRiver(ctx, w, h, waterTopY);
+    this._renderTrackMarkers(ctx, w, h, waterTopY, distance, boatX);
     this._renderFinishLine(ctx, w, h, waterTopY, distance, boatX);
   }
 
@@ -198,6 +199,59 @@ export class WaterBackground {
         ctx.arc(bx, ly + bob, 4, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+  }
+
+  _renderTrackMarkers(ctx, w, h, waterTopY, distance, boatX) {
+    // 12 px per meter (matching Boat.js)
+    const pxPerMeter = 12;
+
+    // Start line at 0m
+    const startX = boatX - distance * pxPerMeter;
+    if (startX >= -80 && startX <= w + 80) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(74, 222, 128, 0.75)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.moveTo(startX, waterTopY);
+      ctx.lineTo(startX, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.roundRect(startX - 36, waterTopY - 46, 72, 26, 6);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 14px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('START', startX, waterTopY - 28);
+      ctx.restore();
+    }
+
+    // 100m interval markers
+    for (let m = 100; m < CONFIG.RACE.TARGET_DISTANCE; m += 100) {
+      const markerX = boatX + (m - distance) * pxPerMeter;
+      if (markerX < -60 || markerX > w + 60) continue;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(markerX, waterTopY);
+      ctx.lineTo(markerX, h);
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.beginPath();
+      ctx.roundRect(markerX - 28, waterTopY - 38, 56, 22, 5);
+      ctx.fill();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 13px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${m}m`, markerX, waterTopY - 23);
+      ctx.restore();
     }
   }
 
