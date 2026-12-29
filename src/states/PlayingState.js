@@ -102,7 +102,7 @@ export class PlayingState {
   }
 
   render(ctx) {
-    this.background.render(ctx);
+    this.background.render(ctx, this.boat.distance, this.boat.x);
     this.boat.render(ctx);
     this._renderHUD(ctx);
     this._renderRhythmBar(ctx);
