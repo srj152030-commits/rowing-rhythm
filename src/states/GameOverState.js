@@ -44,10 +44,11 @@ export class GameOverState {
     ctx.roundRect(cx - 280, cy - 200, 560, 400, 16);
     ctx.fill();
 
+    const completed = this.results.completed !== false;
     ctx.textAlign = 'center';
-    ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
-    ctx.font = 'bold 48px system-ui, sans-serif';
-    ctx.fillText('FINISH LINE!', cx, cy - 125);
+    ctx.fillStyle = completed ? CONFIG.COLORS.ACCENT_GOLD : CONFIG.COLORS.ACCENT_RED;
+    ctx.font = 'bold 46px system-ui, sans-serif';
+    ctx.fillText(completed ? 'LEVEL 1 COMPLETE!' : "TIME'S UP!", cx, cy - 125);
 
     ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
     ctx.font = '24px system-ui, sans-serif';

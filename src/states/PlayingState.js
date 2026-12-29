@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.js';
 import { Boat } from '../game/Boat.js';
+import { ObstacleManager } from '../game/ObstacleManager.js';
 import { RhythmSystem } from '../game/RhythmSystem.js';
 import { WaterBackground } from '../game/WaterBackground.js';
 
@@ -10,8 +11,10 @@ export class PlayingState {
     this.stateManager = stateManager;
     this.input = input;
     this.background = new WaterBackground();
-    this.boat = new Boat(280, CONFIG.VIRTUAL_HEIGHT / 2);
-    this.rhythm = new RhythmSystem(CONFIG.RHYTHM.BPM);
+    this.boat = new Boat(280, CONFIG.VIRTUAL_HEIGHT / 2 + 40);
+    this.rhythm = new RhythmSystem(76); // Beginner-friendly Level 1 BPM
+    this.obstacles = new ObstacleManager();
+    this.obstacles.loadLevel1();
 
     this.score = 0;
     this.bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
@@ -32,8 +35,9 @@ export class PlayingState {
     if (payload && payload.resume) {
       return;
     }
-    this.boat.reset(280, CONFIG.VIRTUAL_HEIGHT / 2);
+    this.boat.reset(280, CONFIG.VIRTUAL_HEIGHT / 2 + 40);
     this.rhythm.reset();
+    this.obstacles.reset();
     this.score = 0;
     this.lastScoredDistance = 0;
     this.bestScore = Number(localStorage.getItem(BEST_SCORE_KEY)) || 0;
@@ -64,8 +68,24 @@ export class PlayingState {
       this._handleRating(rating);
     }
 
+    // Steering (W/S or ArrowUp/ArrowDown)
+    if (this.input.pressedKeys.has('ArrowUp') || this.input.pressedKeys.has('KeyW')) {
+      this.boat.steer(-1, dt);
+    }
+    if (this.input.pressedKeys.has('ArrowDown') || this.input.pressedKeys.has('KeyS')) {
+      this.boat.steer(1, dt);
+    }
+
     this.boat.update(dt);
     this.background.update(dt, this.boat.speed);
+
+    if (this.obstacles.checkCollisions(this.boat)) {
+      this.boat.speed *= 0.55;
+      this.combo = 0;
+      this.feedbackText = 'HIT OBSTACLE!';
+      this.feedbackColor = CONFIG.COLORS.ACCENT_RED;
+      this.feedbackTimer = 0.8;
+    }
 
     // Distance travelled score (+2 pts per meter)
     const distDelta = this.boat.distance - this.lastScoredDistance;
@@ -78,9 +98,12 @@ export class PlayingState {
       this.feedbackTimer -= dt;
     }
 
-    if (this.boat.distance >= CONFIG.RACE.TARGET_DISTANCE) {
+    if (this.boat.distance >= CONFIG.RACE.TARGET_DISTANCE || this.elapsedTime >= 90) {
+      const completed = this.boat.distance >= CONFIG.RACE.TARGET_DISTANCE;
       // Race completion bonus
-      this.score += 500;
+      if (completed) {
+        this.score += 500;
+      }
       const finalScore = Math.floor(this.score);
       const isNewBest = finalScore > this.bestScore;
       if (isNewBest) {
@@ -89,6 +112,7 @@ export class PlayingState {
       }
 
       this.stateManager.change(CONFIG.STATES.GAME_OVER, {
+        completed,
         score: finalScore,
         bestScore: this.bestScore,
         isNewBest,
@@ -127,8 +151,10 @@ export class PlayingState {
 
   render(ctx) {
     this.background.render(ctx, this.boat.distance, this.boat.x);
+    this.obstacles.render(ctx, this.boat.distance, this.boat.x);
     this.boat.render(ctx);
     this._renderHUD(ctx);
+    this._renderTutorialBanner(ctx);
     this._renderRhythmBar(ctx);
   }
 
@@ -156,7 +182,9 @@ export class PlayingState {
 
     // Time
     ctx.textAlign = 'right';
-    ctx.fillText(`TIME: ${this.elapsedTime.toFixed(1)}s`, CONFIG.VIRTUAL_WIDTH - 32, 44);
+    const remainingTime = Math.max(0, 90 - this.elapsedTime);
+    ctx.fillStyle = remainingTime <= 15 ? CONFIG.COLORS.ACCENT_RED : CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.fillText(`TIME: ${this.elapsedTime.toFixed(1)}s / 90s`, CONFIG.VIRTUAL_WIDTH - 32, 44);
 
     // Race Progress Bar (0m -> 500m)
     const progW = 360;
@@ -190,6 +218,32 @@ export class PlayingState {
       ctx.fillText(this.feedbackText, this.boat.x + 15, this.boat.y - 75);
     }
 
+    ctx.restore();
+  }
+
+  _renderTutorialBanner(ctx) {
+    if (this.boat.distance > 120) return;
+
+    const phase = this.rhythm.getBeatPhase();
+    const isDriveWindow = phase > 0.78 || phase < 0.22;
+    const stepText = isDriveWindow
+      ? 'STEP 2: DRIVE! Press [SPACE] or [CLICK] NOW!'
+      : 'STEP 1: CATCH... Get ready for the gold zone';
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.beginPath();
+    ctx.roundRect(CONFIG.VIRTUAL_WIDTH / 2 - 270, 86, 540, 56, 10);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.fillStyle = isDriveWindow ? CONFIG.COLORS.ACCENT_GOLD : CONFIG.COLORS.ACCENT_CYAN;
+    ctx.fillText(stepText, CONFIG.VIRTUAL_WIDTH / 2, 110);
+
+    ctx.font = '14px system-ui, sans-serif';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.fillText('LEVEL 1 TUTORIAL  •  Use [W/S] or [UP/DOWN] to steer around buoys & logs', CONFIG.VIRTUAL_WIDTH / 2, 132);
     ctx.restore();
   }
 

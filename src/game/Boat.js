@@ -46,6 +46,12 @@ export class Boat {
     this.wasSubmerged = false;
   }
 
+  steer(direction, dt) {
+    const steerSpeed = 210;
+    this.baseY += direction * steerSpeed * dt;
+    this.baseY = Math.max(245, Math.min(675, this.baseY));
+  }
+
   applyStroke(rating) {
     if (rating === 'PERFECT') {
       this.speed = Math.min(this.speed + CONFIG.BOAT.PERFECT_IMPULSE, CONFIG.BOAT.MAX_SPEED);

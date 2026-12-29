@@ -16,9 +16,13 @@ export class InputManager {
   _mapKeyToAction(code) {
     switch (code) {
       case 'Space':
+        return 'ROW';
       case 'ArrowUp':
       case 'KeyW':
-        return 'ROW';
+        return 'STEER_UP';
+      case 'ArrowDown':
+      case 'KeyS':
+        return 'STEER_DOWN';
       case 'Enter':
         return 'CONFIRM';
       case 'Escape':
