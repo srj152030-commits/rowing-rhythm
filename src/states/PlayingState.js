@@ -7,9 +7,10 @@ import { WaterBackground } from '../game/WaterBackground.js';
 const BEST_SCORE_KEY = 'rowing_rhythm_best_score';
 
 export class PlayingState {
-  constructor(stateManager, input) {
+  constructor(stateManager, input, sound) {
     this.stateManager = stateManager;
     this.input = input;
+    this.sound = sound;
     this.level = 1;
     this.targetDistance = CONFIG.RACE.TARGET_DISTANCE;
     this.timeLimit = 90;
@@ -34,6 +35,8 @@ export class PlayingState {
     this.feedbackText = '';
     this.feedbackColor = CONFIG.COLORS.TEXT_PRIMARY;
     this.feedbackTimer = 0;
+    this.countdownTimer = 2.6;
+    this.lastCountdownStep = 4;
   }
 
   enter(payload) {
@@ -66,13 +69,37 @@ export class PlayingState {
     this.missCount = 0;
     this.feedbackText = '';
     this.feedbackTimer = 0;
+    this.countdownTimer = 2.6;
+    this.lastCountdownStep = 4;
   }
 
   update(dt) {
+    if (this.input.consumeAction('MUTE')) {
+      this.sound?.toggleMute();
+    }
+
     if (this.input.consumeAction('PAUSE')) {
       this.stateManager.change(CONFIG.STATES.PAUSED, {
         renderBehind: (ctx) => this.render(ctx),
       });
+      return;
+    }
+
+    // Pre-race 3-2-1-GO countdown
+    if (this.countdownTimer > 0) {
+      this.countdownTimer -= dt;
+      const step = Math.ceil(this.countdownTimer);
+      if (step < this.lastCountdownStep && step >= 1) {
+        this.lastCountdownStep = step;
+        this.sound?.playCountdownBeep(false);
+      } else if (this.countdownTimer <= 0 && this.lastCountdownStep !== 0) {
+        this.lastCountdownStep = 0;
+        this.sound?.playCountdownBeep(true);
+        this.feedbackText = 'GO!';
+        this.feedbackColor = CONFIG.COLORS.ACCENT_GREEN;
+        this.feedbackTimer = 0.7;
+      }
+      this.background.update(dt, 20);
       return;
     }
 
@@ -113,6 +140,7 @@ export class PlayingState {
       this.feedbackText = 'HIT OBSTACLE!';
       this.feedbackColor = CONFIG.COLORS.ACCENT_RED;
       this.feedbackTimer = 0.8;
+      this.sound?.playCollision();
     }
 
     // Distance travelled score (+2 pts per meter)
@@ -162,6 +190,8 @@ export class PlayingState {
       this.perfectCount += 1;
       this.feedbackText = 'PERFECT!';
       this.feedbackColor = CONFIG.COLORS.ACCENT_GOLD;
+      this.sound?.playPaddleSplash();
+      this.sound?.playPerfectTiming();
     } else if (rating === 'GOOD') {
       this.combo += 1;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
@@ -169,11 +199,14 @@ export class PlayingState {
       this.goodCount += 1;
       this.feedbackText = 'GOOD';
       this.feedbackColor = CONFIG.COLORS.ACCENT_GREEN;
+      this.sound?.playPaddleSplash();
+      this.sound?.playGoodTiming();
     } else {
       this.combo = 0;
       this.missCount += 1;
       this.feedbackText = 'MISS';
       this.feedbackColor = CONFIG.COLORS.ACCENT_RED;
+      this.sound?.playMiss();
     }
     this.feedbackTimer = 0.65;
   }
@@ -286,6 +319,14 @@ export class PlayingState {
       ctx.fillText(this.feedbackText, this.boat.x + 15, this.boat.y - 75);
     }
 
+    // Countdown overlay
+    if (this.countdownTimer > 0) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 96px system-ui, sans-serif';
+      ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
+      ctx.fillText(String(Math.ceil(this.countdownTimer)), CONFIG.VIRTUAL_WIDTH / 2, CONFIG.VIRTUAL_HEIGHT / 2 - 40);
+    }
+
     ctx.restore();
   }
 
@@ -312,6 +353,14 @@ export class PlayingState {
     ctx.font = '14px system-ui, sans-serif';
     ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
     ctx.fillText('LEVEL 1 TUTORIAL  •  Use [W/S] or [UP/DOWN] to steer around buoys & logs', CONFIG.VIRTUAL_WIDTH / 2, 132);
+    // Countdown overlay
+    if (this.countdownTimer > 0) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 96px system-ui, sans-serif';
+      ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
+      ctx.fillText(String(Math.ceil(this.countdownTimer)), CONFIG.VIRTUAL_WIDTH / 2, CONFIG.VIRTUAL_HEIGHT / 2 - 40);
+    }
+
     ctx.restore();
   }
 
@@ -371,10 +420,23 @@ export class PlayingState {
     }
 
     // Control instructions below rhythm bar
+    const soundLabel = this.sound?.isMuted ? 'SOUND: OFF [M]' : 'SOUND: ON [M]';
     ctx.fillStyle = 'rgba(248, 250, 252, 0.78)';
     ctx.font = '15px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('SPACE / CLICK / TAP on the beat to Row   •   P / ESC to Pause', centerX, barY + barH + 26);
+    ctx.fillText(
+      `SPACE / CLICK / TAP on the beat to Row   •   P / ESC Pause   •   ${soundLabel}`,
+      centerX,
+      barY + barH + 26
+    );
+
+    // Countdown overlay
+    if (this.countdownTimer > 0) {
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 96px system-ui, sans-serif';
+      ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
+      ctx.fillText(String(Math.ceil(this.countdownTimer)), CONFIG.VIRTUAL_WIDTH / 2, CONFIG.VIRTUAL_HEIGHT / 2 - 40);
+    }
 
     ctx.restore();
   }

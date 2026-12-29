@@ -2,9 +2,10 @@ import { CONFIG } from '../config.js';
 import { WaterBackground } from '../game/WaterBackground.js';
 
 export class GameOverState {
-  constructor(stateManager, input) {
+  constructor(stateManager, input, sound) {
     this.stateManager = stateManager;
     this.input = input;
+    this.sound = sound;
     this.background = new WaterBackground();
     this.results = null;
   }
@@ -18,6 +19,9 @@ export class GameOverState {
       goodCount: 0,
       missCount: 0,
     };
+    if (this.results.completed !== false) {
+      this.sound?.playVictoryMusic();
+    }
   }
 
   update(dt) {

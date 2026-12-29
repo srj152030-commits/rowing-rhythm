@@ -30,6 +30,8 @@ export class InputManager {
         return 'PAUSE';
       case 'KeyR':
         return 'RESTART';
+      case 'KeyM':
+        return 'MUTE';
       default:
         return null;
     }
