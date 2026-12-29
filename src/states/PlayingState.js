@@ -189,37 +189,66 @@ export class PlayingState {
 
   _renderHUD(ctx) {
     ctx.save();
-    ctx.fillStyle = 'rgba(7, 19, 30, 0.72)';
-    ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, 72);
 
-    ctx.font = 'bold 22px system-ui, sans-serif';
-    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    // Broadcast-style top HUD bar
+    ctx.fillStyle = 'rgba(7, 19, 30, 0.84)';
+    ctx.fillRect(0, 0, CONFIG.VIRTUAL_WIDTH, 82);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.fillRect(0, 82, CONFIG.VIRTUAL_WIDTH, 2);
 
-    // Distance
-    const dist = Math.min(this.boat.distance, this.targetDistance).toFixed(0);
-    ctx.textAlign = 'left';
-    ctx.fillText(`LVL ${this.level}  •  ${dist} / ${this.targetDistance}m`, 32, 44);
-
-    // Score, Best & Combo
-    const displayBest = Math.max(this.bestScore, Math.floor(this.score));
+    // 1. Left: Level Badge & Distance Remaining
+    ctx.fillStyle = CONFIG.COLORS.ACCENT_CYAN;
+    ctx.beginPath();
+    ctx.roundRect(24, 14, 74, 28, 6);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 16px system-ui, sans-serif';
     ctx.textAlign = 'center';
+    ctx.fillText(`LVL ${this.level}`, 61, 34);
+
+    const distRemaining = Math.max(0, this.targetDistance - this.boat.distance).toFixed(0);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.fillText(`LEFT: ${distRemaining}m`, 112, 34);
+
+    // Boat Speed (m/s) + compact speed bar
+    const speedMs = (this.boat.speed / 12).toFixed(1);
+    const speedRatio = Math.min(1, this.boat.speed / CONFIG.BOAT.MAX_SPEED);
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillText(`SPEED: ${speedMs} m/s`, 24, 64);
+
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.beginPath();
+    ctx.roundRect(132, 54, 110, 8, 4);
+    ctx.fill();
+    ctx.fillStyle = speedRatio > 0.75 ? CONFIG.COLORS.ACCENT_GOLD : CONFIG.COLORS.ACCENT_GREEN;
+    ctx.beginPath();
+    ctx.roundRect(132, 54, 110 * speedRatio, 8, 4);
+    ctx.fill();
+
+    // 2. Center: Score, Best, Accuracy, Combo & Progress Bar
+    const totalStrokes = this.perfectCount + this.goodCount + this.missCount;
+    const accuracy = totalStrokes > 0
+      ? Math.round(((this.perfectCount + this.goodCount * 0.6) / totalStrokes) * 100)
+      : 100;
+    const displayBest = Math.max(this.bestScore, Math.floor(this.score));
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = 'bold 20px system-ui, sans-serif';
     ctx.fillText(
-      `SCORE: ${Math.floor(this.score)}   •   BEST: ${displayBest}   •   COMBO: ${this.combo}x`,
+      `SCORE: ${Math.floor(this.score)}   •   BEST: ${displayBest}   •   ACC: ${accuracy}%   •   COMBO: ${this.combo}x`,
       CONFIG.VIRTUAL_WIDTH / 2,
-      44
+      34
     );
 
-    // Time
-    ctx.textAlign = 'right';
-    const remainingTime = Math.max(0, this.timeLimit - this.elapsedTime);
-    ctx.fillStyle = remainingTime <= 15 ? CONFIG.COLORS.ACCENT_RED : CONFIG.COLORS.TEXT_PRIMARY;
-    ctx.fillText(`TIME: ${this.elapsedTime.toFixed(1)}s / ${this.timeLimit}s`, CONFIG.VIRTUAL_WIDTH - 32, 44);
-
     // Race Progress Bar (0m -> targetDistance)
-    const progW = 360;
+    const progW = 420;
     const progH = 8;
     const progX = (CONFIG.VIRTUAL_WIDTH - progW) / 2;
-    const progY = 58;
+    const progY = 54;
     const ratio = Math.min(1, Math.max(0, this.boat.distance / this.targetDistance));
 
     ctx.fillStyle = 'rgba(148, 163, 184, 0.3)';
@@ -232,13 +261,23 @@ export class PlayingState {
     ctx.roundRect(progX, progY, progW * ratio, progH, 4);
     ctx.fill();
 
-    // Mini boat marker on progress bar
     ctx.fillStyle = CONFIG.COLORS.ACCENT_GOLD;
     ctx.beginPath();
     ctx.arc(progX + progW * ratio, progY + progH / 2, 6, 0, Math.PI * 2);
     ctx.fill();
 
-    // Feedback popup
+    // 3. Right: Race Timer
+    ctx.textAlign = 'right';
+    const remainingTime = Math.max(0, this.timeLimit - this.elapsedTime);
+    ctx.fillStyle = remainingTime <= 15 ? CONFIG.COLORS.ACCENT_RED : CONFIG.COLORS.TEXT_PRIMARY;
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.fillText(`TIME: ${this.elapsedTime.toFixed(1)}s / ${this.timeLimit}s`, CONFIG.VIRTUAL_WIDTH - 24, 34);
+
+    ctx.fillStyle = CONFIG.COLORS.TEXT_MUTED;
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.fillText(`${remainingTime.toFixed(1)}s REMAINING`, CONFIG.VIRTUAL_WIDTH - 24, 62);
+
+    // Feedback popup above boat
     if (this.feedbackTimer > 0 && this.feedbackText) {
       ctx.globalAlpha = Math.min(1, this.feedbackTimer * 2);
       ctx.textAlign = 'center';
